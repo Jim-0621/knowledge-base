@@ -1063,7 +1063,7 @@ private void hadleCartItems(List<CartVO> vos) {
 }
 ```
 
-主要就是 url 不写死了，可以关注 [微服务拆分](###微服务拆分) 中两者的区别。
+主要就是 url 不写死了，可以关注 [微服务拆分](#微服务拆分) 中两者的区别。
 
 
 

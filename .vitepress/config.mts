@@ -1,6 +1,7 @@
 import { defineConfig } from 'vitepress'
+import { fileURLToPath } from 'node:url'
+import { sidebar, topics } from './catalog'
 
-// https://vitepress.dev/reference/site-config
 export default defineConfig({
   title: "Jim's Notes",
   description: '欢迎来到我的知识库！沉淀 Java、Python、C# 与系统架构的学习笔记与实战经验。',
@@ -13,88 +14,32 @@ export default defineConfig({
   head: [
     ['link', { rel: 'icon', type: 'image/svg+xml', href: '/knowledge-base/favicon.svg' }],
     ['link', { rel: 'apple-touch-icon', href: '/knowledge-base/favicon.svg' }],
-    ['link', { rel: 'mask-icon', href: '/knowledge-base/favicon.svg', color: '#3b82f6' }],
-    ['meta', { name: 'theme-color', content: '#3b82f6' }],
+    ['link', { rel: 'mask-icon', href: '/knowledge-base/favicon.svg', color: '#00866b' }],
+    ['meta', { name: 'theme-color', content: '#00866b' }],
     ['meta', { name: 'author', content: 'Jim' }],
     ['meta', { property: 'og:type', content: 'website' }],
     ['meta', { property: 'og:title', content: "Jim's Notes | 个人技术知识库" }],
     ['meta', { property: 'og:description', content: '沉淀 Java、Python、C# 与系统架构的学习笔记与实战经验。' }],
   ],
 
+  vite: {
+    resolve: {
+      // 桌面与手机共用 VitePress 的标题树和锚点，只替换目录项渲染。
+      alias: { './VPDocOutlineItem.vue': fileURLToPath(new URL('./theme/NoteOutline.vue', import.meta.url)) },
+    },
+  },
+
   themeConfig: {
     logo: '/logo.svg',
     siteTitle: "Jim's Notes",
 
-    // 1. 顶部导航栏 (Nav)
     nav: [
       { text: '首页', link: '/' },
-      { text: 'Java', link: '/java/' },
-      { text: 'Python', link: '/python/' },
-      { text: 'C#', link: '/csharp/' },
-      { text: '系统架构师', link: '/architect/' },
+      ...topics.map(({ id, name }) => ({
+        text: name, link: '/' + id + '/', activeMatch: '^/' + id + '/',
+      })),
     ],
-
-    // 2. 左侧侧边栏 (Sidebar)
-    sidebar: {
-      '/java/': [
-        {
-          text: '☕ Java',
-          items: [{ text: '概览', link: '/java/index' }],
-        },
-        {
-          text: '细分知识点',
-          collapsed: false,
-          items: [
-            { text: '设计模式', link: '/java/design_pattern' },
-            { text: 'MySQL 日志', link: '/java/mysql_log' },
-            { text: 'SpringCloud', link: '/java/springcloud' },
-          ],
-        },
-        {
-          text: '面试八股',
-          collapsed: false,
-          items: [
-            { text: 'Java 面试核心知识点', link: '/java/java_interview_key_points' },
-            { text: 'JavaGuide', link: '/java/javaguide' },
-            { text: '小林 Coding', link: '/java/xiaolincoding' },
-            { text: '面渣逆袭', link: '/java/javabetter' },
-          ],
-        },
-      ],
-
-      '/python/': [
-        {
-          text: '🐍 Python',
-          items: [
-            { text: '概览', link: '/python/index' },
-            { text: 'UV 使用指南', link: '/python/uv' },
-            { text: 'Bark 应用实践', link: '/python/bark' },
-          ],
-        },
-      ],
-
-      '/csharp/': [
-        {
-          text: '💠 C# / .NET',
-          items: [
-            { text: '概览', link: '/csharp/index' },
-            { text: 'PDA 本地调试', link: '/csharp/pda_debug' },
-          ],
-        },
-      ],
-
-      '/architect/': [
-        {
-          text: '🏛️ 系统架构师',
-          items: [
-            { text: '概览', link: '/architect/index' },
-            { text: '核心知识点', link: '/architect/key_points' },
-            { text: '补充知识点', link: '/architect/other_points' },
-          ],
-        },
-      ],
-    },
-
+    sidebar,
     outline: {
       level: 'deep', // 会自动显示 H2 到 H6 的所有标题
       label: '本页目录',
@@ -104,12 +49,12 @@ export default defineConfig({
       { icon: 'github', link: 'https://github.com/Jim-0621/knowledge-base' },
     ],
 
-    // 3. 本地全文搜索
+    // 本地全文搜索
     search: {
       provider: 'local',
       options: {
         translations: {
-          button: { buttonText: '搜索文档', buttonAriaLabel: '搜索文档' },
+          button: { buttonText: '搜索笔记', buttonAriaLabel: '搜索笔记' },
           modal: {
             noResultsText: '无法找到相关结果',
             resetButtonTitle: '清除查询条件',
@@ -124,7 +69,7 @@ export default defineConfig({
       },
     },
 
-    // 4. 中文界面文案
+    // 中文界面文案
     darkModeSwitchLabel: '外观',
     lightModeSwitchTitle: '切换到浅色模式',
     darkModeSwitchTitle: '切换到深色模式',
@@ -146,6 +91,20 @@ export default defineConfig({
 
   markdown: {
     lineNumbers: true,
+    config(md) {
+      // 宽表格独立滚动，不让无断点的变量名撑开整页。
+      md.renderer.rules.table_open = () => '<div class="table-scroll" tabindex="0"><table>\n'
+      md.renderer.rules.table_close = () => '</table></div>\n'
+
+      // 分类标题含图标组件和旧锚点，读屏时只读标题文字。
+      md.core.ruler.push('topic-permalink', state => {
+        const { frontmatter } = state.env
+        if (frontmatter?.pageClass !== 'topic-page') return
+        const heading = state.tokens.findIndex(t => t.type === 'heading_open' && t.tag === 'h1')
+        const anchor = state.tokens[heading + 1]?.children?.find(t => t.attrGet('class') === 'header-anchor')
+        anchor?.attrSet('aria-label', frontmatter.title + '的永久链接')
+      })
+    },
     image: { lazyLoading: true },
     container: {
       tipLabel: '提示',
